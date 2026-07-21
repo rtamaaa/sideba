@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIDEBA — Sistem Prediksi Banjir Sungai Cidurian</title>
+  <meta name="description" content="Dashboard real-time pemantauan dan prediksi banjir Sungai Cidurian berbasis Machine Learning (Random Forest + Hidrolika). Stasiun Jasinga, Cikande, Pasirampo." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- ── HEADER ──────────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🌊</div>
+        <div class="brand-text">
+          <span class="brand-name">SIDEBA</span>
+          <span class="brand-sub">Sistem Prediksi Banjir · Sungai Cidurian</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="ws-indicator" id="wsIndicator">
+          <span class="ws-dot" id="wsDot"></span>
+          <span id="wsStatus">Menghubungkan...</span>
+        </div>
+        <div class="last-update" id="lastUpdate">—</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── MAIN CONTENT ────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ROW 1: Hero Status + Arrival Time + Weather -->
+    <section class="row-hero">
+
+      <!-- STATUS WIDGET -->
+      <div class="card status-card" id="statusCard">
+        <div class="card-label">STATUS PREDIKSI PASIRAMPO</div>
+        <div class="status-badge" id="statusBadge">
+          <span class="status-emoji" id="statusEmoji">—</span>
+          <span class="status-label" id="statusLabel">Memuat...</span>
+        </div>
+        <div class="tma-pred-block">
+          <div class="tma-pred-value" id="tmaPred">—</div>
+          <div class="tma-pred-unit">meter (prediksi TMA Pasirampo)</div>
+        </div>
+        <div class="confidence-row">
+          <span class="conf-label">Kepercayaan Model:</span>
+          <span class="conf-value" id="confidence">—</span>
+        </div>
+        <div class="model-tag-row">
+          <span class="model-tag" id="tagReg" title="Model prediksi TMA numerik">📐 —</span>
+          <span class="model-tag" id="tagClf" title="Model klasifikasi status">🎯 —</span>
+        </div>
+        <div class="threshold-bar-wrapper">
+          <div class="threshold-bar">
+            <div class="th-seg normal"   title="Normal &lt; 5m">N</div>
+            <div class="th-seg siaga"    title="Siaga 5–5.99m">S</div>
+            <div class="th-seg waspada"  title="Waspada 6–6.95m">W</div>
+            <div class="th-seg awas"     title="Awas ≥7m">A</div>
+          </div>
+          <div class="th-marker" id="thMarker" style="left:0%"></div>
+        </div>
+        <div class="trigger-btn-row">
+          <button class="btn-trigger" id="btnTrigger" onclick="triggerPipeline()">
+            ▶ Perbarui Sekarang
+          </button>
+        </div>
+      </div>
+
+      <!-- ARRIVAL TIME WIDGET -->
+      <div class="card arrival-card">
+        <div class="card-label">ESTIMASI WAKTU TIBA AIR</div>
+        <div class="arrival-icon">⏱️</div>
+        <div class="arrival-hours" id="arrivalHours">—</div>
+        <div class="arrival-unit">jam dari sekarang</div>
+        <div class="arrival-text" id="arrivalText">—</div>
+        <div class="arrival-breakdown">
+          <div class="seg-row">
+            <span>Jasinga → Cikande (66.9 km)</span>
+            <span class="seg-val" id="arrJasCik">—</span>
+          </div>
+          <div class="seg-row">
+            <span>Cikande → Pasirampo (9.1 km)</span>
+            <span class="seg-val" id="arrCikPas">—</span>
+          </div>
+        </div>
+        <div class="arrival-meta">Metode: Kinematic Wave Q/A · Sungai Cidurian</div>
+      </div>
+
+      <!-- WEATHER CARDS (3 lokasi) -->
+      <div class="weather-column">
+        <div class="card weather-mini" id="wxJasinga">
+          <div class="wx-label">🌤 Jasinga (Hulu)</div>
+          <div class="wx-temp" id="wxJasTemp">—°C</div>
+          <div class="wx-desc" id="wxJasDesc">—</div>
+          <div class="wx-rain">🌧 <span id="wxJasRain">—</span> mm/3jam</div>
+        </div>
+        <div class="card weather-mini" id="wxCikande">
+          <div class="wx-label">🌤 Cikande (Tengah)</div>
+          <div class="wx-temp" id="wxCikTemp">—°C</div>
+          <div class="wx-desc" id="wxCikDesc">—</div>
+          <div class="wx-rain">🌧 <span id="wxCikRain">—</span> mm/3jam</div>
+        </div>
+        <div class="card weather-mini" id="wxPasirampo">
+          <div class="wx-label">🌤 Pasirampo (Hilir)</div>
+          <div class="wx-temp" id="wxPasTemp">—°C</div>
+          <div class="wx-desc" id="wxPasDesc">—</div>
+          <div class="wx-rain">🌧 <span id="wxPasRain">—</span> mm/3jam</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 2: TMA Cards Stasiun -->
+    <section class="row-stations">
+      <div class="card station-card" id="cardJasinga">
+        <div class="station-name">📡 Pos Jasinga <span class="station-id">(ID:31 · Hulu)</span></div>
+        <div class="station-tma" id="tmaJasinga">— m</div>
+        <div class="station-sub">
+          <span>Debit: <b id="debitJasinga">—</b> m³/s</span>
+          <span class="station-status" id="statusJasinga">—</span>
+        </div>
+        <div class="station-stale" id="staleJasinga"></div>
+      </div>
+      <div class="card station-card" id="cardCikande">
+        <div class="station-name">📡 Pos Cikande <span class="station-id">(ID:30 · Tengah)</span></div>
+        <div class="station-tma" id="tmaCikande">— m</div>
+        <div class="station-sub">
+          <span>Debit: <b id="debitCikande">—</b> m³/s</span>
+          <span class="station-status" id="statusCikande">—</span>
+        </div>
+        <div class="station-stale" id="staleCikande"></div>
+      </div>
+      <div class="card station-card stat-card">
+        <div class="station-name">📊 Statistik Sistem</div>
+        <div class="stat-grid">
+          <div class="stat-item"><span class="stat-lbl">Total Prediksi</span><span class="stat-val" id="statTotal">—</span></div>
+          <div class="stat-item"><span class="stat-lbl">TMA Cikande Max</span><span class="stat-val" id="statMaxCik">—</span></div>
+          <div class="stat-item"><span class="stat-lbl">Kejadian Waspada</span><span class="stat-val" id="statWaspada">—</span></div>
+          <div class="stat-item"><span class="stat-lbl">Kejadian Awas</span><span class="stat-val" id="statAwas">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 3: Charts -->
+    <section class="row-charts">
+      <div class="card chart-card chart-full">
+        <div class="chart-header">
+          <span class="card-label">TREN TMA REAL-TIME (24 JAM TERAKHIR)</span>
+          <div class="chart-legend">
+            <span class="leg-dot" style="background:#38bdf8"></span><span>TMA Jasinga</span>
+            <span class="leg-dot" style="background:#a78bfa"></span><span>TMA Cikande</span>
+            <span class="leg-dot" style="background:#f97316"></span><span>Prediksi Pasirampo</span>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartTMA"></canvas></div>
+      </div>
+    </section>
+
+    <section class="row-charts">
+      <div class="card chart-card chart-half">
+        <div class="card-label">DISTRIBUSI STATUS (HISTORIS)</div>
+        <div class="chart-wrap-sm"><canvas id="chartStatus"></canvas></div>
+      </div>
+      <div class="card chart-card chart-half">
+        <div class="card-label">ESTIMASI ARRIVAL TIME (JAM)</div>
+        <div class="chart-wrap-sm"><canvas id="chartArrival"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ROW 4: Log Table -->
+    <section class="row-log">
+      <div class="card log-card">
+        <div class="card-label">LOG PREDIKSI TERBARU</div>
+        <div class="table-wrap">
+          <table class="log-table" id="logTable">
+            <thead>
+              <tr>
+                <th>Waktu Sensor</th>
+                <th>TMA Jasinga</th>
+                <th>TMA Cikande</th>
+                <th>Prediksi Pasirampo</th>
+                <th>Status</th>
+                <th>Confidence</th>
+                <th>Arrival</th>
+              </tr>
+            </thead>
+            <tbody id="logBody">
+              <tr><td colspan="7" class="log-empty">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── FOOTER ──────────────────────────────────────────────────────────────── -->
+  <footer class="footer">
+    <span>SIDEBA v1.0 · Sungai Cidurian · Model dilatih 2026-07-19</span>
+    <span>Data AWLR: BBWSC3 / PUPR · Cuaca: BMKG</span>
+  </footer>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# SIDEBA — Python dependencies
+# Install: pip install -r requirements.txt
+
+# Core framework
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+
+# Data & ML
+pandas>=2.2.3
+numpy>=2.1.0
+scikit-learn>=1.5.2
+
+# Database
+SQLAlchemy>=2.0.30
+PyMySQL>=1.1.1
+
+# HTTP client
+requests>=2.32.3
+urllib3>=2.2.1
+
+# Scheduler
+APScheduler>=3.10.4
+
+# Telegram bot
+python-telegram-bot>=21.3
+
+# Config
+python-dotenv>=1.0.1
+pytz>=2024.1
